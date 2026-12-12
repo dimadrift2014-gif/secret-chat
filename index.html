@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Калькулятор</title>
+    <link rel="manifest" href="/manifest.json">
+    <style>
+        :root { --bg-main: #0e1621; --bg-sec: #17212b; --bg-msg-out: #2b5278; --bg-msg-in: #182533; --text-main: #f5f5f5; --text-muted: #7f91a4; --calc-bg: #000000; --calc-btn: #333333; --calc-op: #ff9f0a; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--calc-bg); color: var(--text-main); height: 100dvh; overflow: hidden; display: flex; justify-content: center; }
+        .app-container { width: 100%; max-width: 480px; height: 100%; position: relative; background: var(--bg-main); display: flex; flex-direction: column; }
+        #calc-screen { position: absolute; inset: 0; background: var(--calc-bg); display: none; flex-direction: column; justify-content: flex-end; padding: 20px; z-index: 100; }
+        #calc-display { width: 100%; background: transparent; border: none; color: white; font-size: 64px; text-align: right; padding: 10px; margin-bottom: 10px; outline: none; font-weight: 300; }
+        .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .calc-btn { aspect-ratio: 1; border-radius: 50%; border: none; font-size: 28px; color: white; background: var(--calc-btn); cursor: pointer; }
+        .calc-btn:active { filter: brightness(1.4); }
+        .calc-btn.gray { background: #a5a5a5; color: black; }
+        .calc-btn.orange { background: var(--calc-op); }
+        .calc-btn.zero { grid-column: span 2; aspect-ratio: auto; border-radius: 40px; text-align: left; padding-left: 28px; }
+        #login-screen { position: absolute; inset: 0; background: var(--bg-main); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 30px; z-index: 50; text-align: center; }
+        .logo-circle { width: 80px; height: 80px; border-radius: 50%; background: #000000; border: 2px solid #ffffff; display: flex; align-items: center; justify-content: center; font-size: 42px; font-weight: 900; color: #ffffff; margin-bottom: 20px; }
+        #login-screen h2 { margin-bottom: 8px; }
+        #login-screen p { color: var(--text-muted); font-size: 14px; margin-bottom: 24px; }
+        .input-box { width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid #2b3948; background: var(--bg-sec); color: white; font-size: 16px; margin-bottom: 16px; outline: none; }
+        .primary-btn { width: 100%; padding: 14px; border-radius: 12px; border: none; background: #2aabee; color: white; font-size: 16px; font-weight: 600; cursor: pointer; }
+        #chat-screen { display: flex; flex-direction: column; height: 100%; }
+        .chat-header { background: var(--bg-sec); padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #0b121b; gap: 8px; }
+        .chat-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .avatar { width: 38px; height: 38px; border-radius: 50%; background: #000000; border: 1.5px solid #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px; color: #ffffff; flex-shrink: 0; }
+        .chat-title { font-weight: 600; font-size: 15px; }
+        .chat-status { font-size: 11px; color: #5288c1; }
+        .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .icon-btn { background: #242f3d; border: none; color: white; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .alert-btn { background: #e53935; color: white; }
+        .panic-btn { color: #ff8a80; }
+        .messages-area { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background-image: radial-gradient(#1c2733 1px, transparent 1px); background-size: 20px 20px; }
+        .msg { max-width: 80%; padding: 10px 14px; border-radius: 16px; font-size: 15px; line-height: 1.4; position: relative; word-wrap: break-word; }
+        .msg.in { background: var(--bg-msg-in); align-self: flex-start; border-bottom-left-radius: 4px; }
+        .msg.out { background: var(--bg-msg-out); align-self: flex-end; border-bottom-right-radius: 4px; }
+        .msg.urgent { background: linear-gradient(135deg, #b71c1c, #e53935); align-self: center; max-width: 92%; text-align: center; border-radius: 14px; border: 1px solid #ff8a80; font-weight: 600; }
+        .msg-sender { font-size: 12px; font-weight: 600; color: #64b5f6; margin-bottom: 3px; }
+        .msg.urgent .msg-sender { color: #ffcdd2; }
+        .msg-meta { display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 11px; color: rgba(255,255,255,0.6); margin-top: 4px; }
+        .input-bar { background: var(--bg-sec); padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+        #msg-input { flex: 1; background: var(--bg-main); border: none; padding: 12px 16px; border-radius: 22px; color: white; font-size: 15px; outline: none; }
+        .send-btn { width: 44px; height: 44px; border-radius: 50%; border: none; background: #2aabee; color: white; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div id="calc-screen">
+        <input type="text" id="calc-display" value="0" readonly>
+        <div class="calc-grid">
+            <button class="calc-btn gray" onclick="calcClear()">AC</button>
+            <button class="calc-btn gray" onclick="calcInput('+/-')">+/-</button>
+            <button class="calc-btn gray" onclick="calcInput('%')">%</button>
+            <button class="calc-btn orange" onclick="calcInput('/')">÷</button>
+            <button class="calc-btn" onclick="calcInput('7')">7</button>
+            <button class="calc-btn" onclick="calcInput('8')">8</button>
+            <button class="calc-btn" onclick="calcInput('9')">9</button>
+            <button class="calc-btn orange" onclick="calcInput('*')">×</button>
+            <button class="calc-btn" onclick="calcInput('4')">4</button>
+            <button class="calc-btn" onclick="calcInput('5')">5</button>
+            <button class="calc-btn" onclick="calcInput('6')">6</button>
+            <button class="calc-btn orange" onclick="calcInput('-')">−</button>
+            <button class="calc-btn" onclick="calcInput('1')">1</button>
+            <button class="calc-btn" onclick="calcInput('2')">2</button>
+            <button class="calc-btn" onclick="calcInput('3')">3</button>
+            <button class="calc-btn orange" onclick="calcInput('+')">+</button>
+            <button class="calc-btn zero" onclick="calcInput('0')">0</button>
+            <button class="calc-btn" onclick="calcInput('.')">,</button>
+            <button class="calc-btn orange" onclick="calcEqual()">=</button>
+        </div>
+    </div>
+    <div id="login-screen">
+        <div class="logo-circle">S</div>
+        <h2>Secret Chat</h2>
+        <p>Введи свій нікнейм, щоб зайти в штаб.</p>
+        <input type="text" id="username-input" class="input-box" placeholder="Твій нікнейм..." maxlength="20">
+        <button class="primary-btn" onclick="enterChat()">Увійти в чат</button>
+    </div>
+    <div id="chat-screen">
+        <div class="chat-header">
+            <div class="chat-info">
+                <div class="avatar">S</div>
+                <div>
+                    <div class="chat-title">Secret Chat</div>
+                    <div class="chat-status" id="online-status">підключення до хмари...</div>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button class="icon-btn" id="notif-btn" onclick="enableNotifications()">🔔</button>
+                <button class="icon-btn alert-btn" onclick="sendUrgentAlert()">🚨 ЗБІР</button>
+                <button class="icon-btn panic-btn" onclick="panicHide()">🔒</button>
+            </div>
+        </div>
+        <div class="messages-area" id="messages-area"></div>
+        <div class="input-bar">
+            <input type="text" id="msg-input" placeholder="Повідомлення..." onkeypress="handleKey(event)">
+            <button class="send-btn" onclick="sendMessage()">➤</button>
+        </div>
+    </div>
+</div>
+<script>
+    const p1 = "secret-chat-3d727-default-rtdb";
+    const p2 = "firebaseio";
+    const DB_URL = "https://" + p1 + "." + p2 + ".com/messages.json";
+    const SECRET_PIN = "1337";
+    let currentCalc = "0";
+    let username = localStorage.getItem("secret_chat_user") || "";
+    const myClientId = "user_" + Math.random().toString(16).slice(2, 10);
+    let knownIds = new Set();
+    let isFirstLoad = true;
+    const display = document.getElementById("calc-display");
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+    window.onload = () => {
+        if (!username) {
+            document.getElementById("chat-screen").style.display = "none";
+            document.getElementById("login-screen").style.display = "flex";
+        } else startChat();
+        updateNotifIcon();
+    };
+
+    function playBeep(isUrgent) {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            if (ctx.state === 'suspended') ctx.resume();
+            if (isUrgent) {
+                [0, 0.2].forEach((offset) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = "square";
+                    osc.frequency.setValueAtTime(980, ctx.currentTime + offset);
+                    osc.frequency.exponentialRampToValueAtTime(1250, ctx.currentTime + offset + 0.14);
+                    gain.gain.setValueAtTime(0.85, ctx.currentTime + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + offset + 0.15);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + offset);
+                    osc.stop(ctx.currentTime + offset + 0.15);
+                });
+            } else {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(750, ctx.currentTime);
+                osc.frequency.setValueAtTime(1120, ctx.currentTime + 0.07);
+                gain.gain.setValueAtTime(0.8, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.18);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + 0.18);
+            }
+        } catch (e) {}
+    }
+
+    function updateNotifIcon() {
+        if ("Notification" in window && Notification.permission === "granted") {
+            document.getElementById("notif-btn").style.background = "#2e7d32";
+        }
+    }
+
+    async function enableNotifications() {
+        if (!("Notification" in window)) return;
+        const perm = await Notification.requestPermission();
+        updateNotifIcon();
+        if (perm === "granted") {
+            if (navigator.vibrate) navigator.vibrate(150);
+            showSystemNotification("Secret Chat", "Сповіщення активовано! Текст повідомлень приховано.");
+        }
+    }
+
+    function showSystemNotification(title, body) {
+        if (!("Notification" in window) || Notification.permission !== "granted") return;
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+            navigator.serviceWorker.ready.then(reg => reg.showNotification(title, { body: body, vibrate: [250, 100, 250] }));
+        } else new Notification(title, { body: body });
+    }
+
+    function calcInput(val) {
+        if (val === "+/-") currentCalc = currentCalc.startsWith("-") ? currentCalc.slice(1) : "-" + currentCalc;
+        else currentCalc = (currentCalc === "0" && val !== ".") ? val : currentCalc + val;
+        display.value = currentCalc;
+    }
+
+    function calcClear() { currentCalc = "0"; display.value = "0"; }
+
+    function calcEqual() {
+        if (currentCalc === SECRET_PIN) {
+            calcClear();
+            document.getElementById("calc-screen").style.display = "none";
+            document.getElementById("chat-screen").style.display = "flex";
+            return;
+        }
+        try {
+            const res = eval(currentCalc);
+            currentCalc = String(Number.isFinite(res) ? +res.toFixed(6) : "Помилка");
+            display.value = currentCalc;
+        } catch { display.value = "Помилка"; currentCalc = "0"; }
+    }
+
+    function enterChat() {
+        const input = document.getElementById("username-input").value.trim();
+        if (!input) return;
+        username = input;
+        localStorage.setItem("secret_chat_user", username);
+        document.getElementById("login-screen").style.display = "none";
+        document.getElementById("chat-screen").style.display = "flex";
+        startChat();
+    }
+
+    function startChat() {
+        document.getElementById("online-status").innerText = username + " • хмара онлайн 🟢";
+        loadMessages();
+        setInterval(loadMessages, 1200);
+    }
+
+    function panicHide() {
+        document.getElementById("chat-screen").style.display = "none";
+        document.getElementById("calc-screen").style.display = "flex";
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById("msg-input");
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = "";
+        await postToCloud({ senderId: myClientId, sender: username, text: text, type: "normal" });
+    }
+
+    async function sendUrgentAlert() {
+        if (navigator.vibrate) navigator.vibrate(150);
+        playBeep(true);
+        await postToCloud({ senderId: myClientId, sender: username, text: "🚨 ТЕРМІНОВО В ЧАТ!", type: "urgent" });
+    }
+
+    async function postToCloud(data) {
+        const now = new Date();
+        data.time = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+        await fetch(DB_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+        loadMessages();
+    }
+
+    async function loadMessages() {
+        try {
+            const res = await fetch(DB_URL);
+            const data = await res.json();
+            if (!data) { isFirstLoad = false; document.getElementById("online-status").innerText = username + " • хмара онлайн 🟢"; return; }
+            const area = document.getElementById("messages-area");
+            let hasNew = false;
+
+            Object.keys(data).forEach((key) => {
+                if (knownIds.has(key)) return;
+                knownIds.add(key);
+                hasNew = true;
+
+                const msg = data[key];
+                const isOut = msg.senderId === myClientId;
+                const isUrgent = msg.type === "urgent";
+                const msgDiv = document.createElement("div");
+
+                if (isUrgent) {
+                    msgDiv.className = "msg urgent";
+                    msgDiv.innerHTML = '<div class="msg-sender">ТРИВОГА ВІД ' + escapeHtml(msg.sender).toUpperCase() + '</div>' + escapeHtml(msg.text) + '<div class="msg-meta"><span>' + msg.time + '</span></div>';
+                } else {
+                    msgDiv.className = "msg " + (isOut ? "out" : "in");
+                    const senderHtml = isOut ? "" : '<div class="msg-sender">' + escapeHtml(msg.sender) + '</div>';
+                    const checksHtml = isOut ? '<span>✓✓</span>' : '';
+                    msgDiv.innerHTML = senderHtml + escapeHtml(msg.text) + '<div class="msg-meta"><span>' + msg.time + '</span>' + checksHtml + '</div>';
+                }
+                area.appendChild(msgDiv);
+
+                if (!isFirstLoad && !isOut) {
+                    playBeep(isUrgent);
+                    if (isUrgent) {
+                        if (navigator.vibrate) navigator.vibrate([300, 100, 300]);
+                        document.body.style.backgroundColor = "#b71c1c";
+                        setTimeout(() => document.body.style.backgroundColor = "#000000", 600);
+                        showSystemNotification("Secret Chat", "🚨 ТЕРМІНОВО В ЧАТ! (" + msg.sender + ")");
+                    } else {
+                        if (navigator.vibrate) navigator.vibrate(100);
+                        showSystemNotification("Secret Chat", "Нове повідомлення від " + msg.sender);
+                    }
+                }
+            });
+
+            if (hasNew) area.scrollTop = area.scrollHeight;
+            isFirstLoad = false;
+            document.getElementById("online-status").innerText = username + " • хмара онлайн 🟢";
+        } catch (e) {
+            document.getElementById("online-status").innerText = "немає інтернету 🔴";
+        }
+    }
+
+    function handleKey(e) { if (e.key === "Enter") sendMessage(); }
+    function escapeHtml(text) { const div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
+</script>
+</body>
+</html>
